@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Cosmic Slingshot · Simulations</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#070b16;--panel:#111829;--ink:#e8ecf8;--muted:#97a1bf;--line:#253150;--accent:#ff8a4c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.55;
+  padding:32px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:"Space Grotesk",system-ui,sans-serif;font-size:clamp(28px,6vw,40px);margin:0}
+p{color:var(--muted);margin:0}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+a.card:hover,a.card:focus-visible{border-color:var(--accent);outline:none}
+a.card b{font-family:"Space Grotesk",system-ui,sans-serif;font-size:19px;display:block;margin-bottom:2px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.08em;color:#1a0d05;background:var(--accent);border-radius:6px;padding:1px 7px;margin-right:8px;vertical-align:2px}
+.foot{font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The Cosmic Slingshot</h1>
+  <p>Interactive simulations for the poster "The Cosmic Slingshot: How spacecraft gain speed from planets". Built with Newton's law of gravity, solved live in your browser.</p>
+  <a class="card" href="flyby-3d.html"><b><span class="tag">3D</span>Jupiter slingshot</b><span>Watch a spacecraft swing past Jupiter with its engine off.</span></a>
+  <a class="card" href="flyby-2d.html"><b><span class="tag">2D</span>One flyby, two cameras</b><span>The same flyby seen from Jupiter and from the Sun, with the v = V + u arrows.</span></a>
+  <a class="card" href="ball-train.html"><b><span class="tag">2D</span>The ball and the train</b><span>The school picture: a ball bouncing off a moving train.</span></a>
+  <p class="foot">PSG College of Technology · NUPC 2026</p>
+</div>
+</body>
+</html>

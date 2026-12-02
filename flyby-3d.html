@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jupiter Slingshot 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: a deliberately dark "mission control" page in both themes — big 3D viewport with a story caption and speedometer on it, controls and the four steps underneath. */
+:root{
+  --bg:#070b16; --panel:#111829; --ink:#e8ecf8; --muted:#97a1bf; --line:#253150;
+  --sun:#ff8a4c; --jup:#3fd2c0; --pull:#ffd84a; --planetv:#8fa2ff; --hl:#22180f;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-size:clamp(24px,4vw,34px);margin:0;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:4px 0 0;max-width:75ch}
+.stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#02040a;height:min(68vh,620px);min-height:420px}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.cap{position:absolute;left:12px;top:12px;max-width:min(430px,calc(100% - 24px));background:rgba(10,15,30,.86);border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(4px)}
+.cap .n{font-family:var(--mono);font-size:12px;color:var(--pull)}
+.cap h2{font-family:var(--display);font-size:19px;margin:2px 0 4px;line-height:1.25}
+.cap p{margin:0;color:var(--muted);font-size:14px}
+.hud{position:absolute;right:12px;bottom:12px;width:min(300px,calc(100% - 24px));background:rgba(10,15,30,.86);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-variant-numeric:tabular-nums}
+.hud .lbl{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.engine{font-family:var(--mono);font-size:11px;color:#ff6b6b;border:1px solid #ff6b6b55;border-radius:6px;padding:0 6px}
+.spd{font-family:var(--mono);font-size:34px;font-weight:700;line-height:1.1}
+.spd small{font-size:15px;color:var(--muted);font-weight:500}
+.bar{position:relative;height:10px;border-radius:5px;background:#1c2540;margin:22px 0 18px}
+#tIn span{top:-17px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.tick{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink)}
+.tick span{position:absolute;top:19px;transform:translateX(-50%);font-size:10.5px;color:var(--muted);white-space:nowrap;font-family:var(--mono)}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);background:rgba(10,15,30,.7);padding:8px 10px;border-radius:10px}
+.legend span::before{content:"";display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+@media (max-width:640px){.legend{display:none}.spd{font-size:26px}.cap h2{font-size:16px}.cap p{font-size:13px}}
+.controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.grp{display:flex;flex-direction:column;gap:4px}
+.grp>label,.grp>.t{font-size:12px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button{font:600 14px var(--body);padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#18213a;color:var(--ink);cursor:pointer}
+button.primary{background:var(--sun);border-color:var(--sun);color:#1a0d05}
+button:focus-visible,input:focus-visible{outline:2px solid var(--jup);outline-offset:2px}
+input[type=range]{accent-color:var(--sun);width:150px}
+.hint{font-size:13px;color:var(--muted);margin-left:auto}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .3s,background .3s}
+.step.on{border-color:var(--pull);background:var(--hl)}
+.step .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.step h3{font-family:var(--display);font-size:16px;margin:2px 0 4px}
+.step p{margin:0;font-size:14px;color:var(--muted)}
+.foot{font-size:12.5px;color:var(--muted);max-width:85ch}
+.err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted)}
+</style>
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Jupiter slingshot in 3D</h1>
+    <p class="lede">The spacecraft's engine is <b>off</b> the whole time. Watch the <b style="color:var(--pull)">yellow arrow</b> (Jupiter's pull) and the speedometer. Drag to rotate the view, scroll or pinch to zoom.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="cap" aria-live="polite"><div class="n" id="capN"></div><h2 id="capH"></h2><p id="capP"></p></div>
+    <div class="legend">
+      <span style="--c:var(--pull)">Jupiter's pull on the craft</span>
+      <span style="--c:var(--sun)" id="lgV">craft's velocity</span>
+      <span style="--c:var(--planetv)" id="lgJ">Jupiter's velocity</span>
+    </div>
+    <div class="hud">
+      <div class="lbl"><span id="hudL">Speed seen from the Sun</span><span class="engine">ENGINE OFF</span></div>
+      <div class="spd"><span id="hudS">0.0</span> <small>km/s</small></div>
+      <div class="bar"><div class="fill" id="fill"></div><div class="tick" id="tIn"><span></span></div><div class="tick" id="tOut"><span></span></div></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="play">Pause</button>
+    <button id="replay">Replay</button>
+    <div class="grp"><span class="t">Which side?</span><div class="seg"><button id="sB" aria-pressed="true">Behind Jupiter</button><button id="sF" aria-pressed="false">In front</button></div></div>
+    <div class="grp"><span class="t">Watch from</span><div class="seg"><button id="vS" aria-pressed="true">The Sun</button><button id="vJ" aria-pressed="false">Riding Jupiter</button></div></div>
+    <div class="grp"><label for="rate">Animation speed</label><input id="rate" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+  </div>
+
+  <section class="steps">
+    <div class="step" id="st1"><div class="n">Step 1</div><h3>Pulled in</h3><p>Jupiter's gravity pulls the craft towards it. The craft speeds up.</p></div>
+    <div class="step" id="st2"><div class="n">Step 2</div><h3>Swings around</h3><p>It's too fast to be caught, so it curves around Jupiter. Jupiter is moving and drags it along.</p></div>
+    <div class="step" id="st3"><div class="n">Step 3</div><h3>Pulled back a little</h3><p>As it flies away, Jupiter pulls backwards on it. It slows down, but by less than it sped up.</p></div>
+    <div class="step" id="st4"><div class="n">Step 4</div><h3>Leaves with extra speed</h3><p>No fuel used. The extra speed came from Jupiter, which slowed down by an unmeasurably tiny amount.</p></div>
+  </section>
+  <p class="foot">Real physics: Newton's law of gravity solved step by step (Runge–Kutta) with the poster's numbers: Jupiter moves at 13.07 km/s, the craft approaches at 10 km/s relative to Jupiter and passes 5 Jupiter radii from its centre. Jupiter is drawn 3× bigger than real so you can see it, and the animation slows down near Jupiter. The tick marks show the far-away speeds; the live number is still a little higher at the edges of the view because Jupiter is still pulling there.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const GM=1.26687e8, RJ=71492, V=13.07, U=10, DAY=86400, WIN=4*DAY, PLAY=18;
+const VS=V/RJ;                 // Jupiter speed in scene units (Jupiter radii) per second
+let side=1, view="S", sim=null, tau=0, playing=true, rate=1, last=null;
+
+/* ---------- physics (Jupiter's frame) ---------- */
+function simulate(){
+  const rp=5*RJ, b=rp*Math.sqrt(1+2*GM/(rp*U*U)), r0=1e5*RJ;
+  let x=-side*b, y=-Math.sqrt(r0*r0-b*b);
+  const Lz=-side*b*U, s=Math.sqrt(U*U+2*GM/r0), rh=[x/r0,y/r0], th=[-rh[1],rh[0]];
+  const vt=Lz/r0, vr=-Math.sqrt(s*s-vt*vt);
+  let vx=vr*rh[0]+vt*th[0], vy=vr*rh[1]+vt*th[1], t=0;
+  const v0=[vx,vy], R=[]; const acc=(x,y)=>{const r=Math.hypot(x,y),k=-GM/(r*r*r);return [k*x,k*y]};
+  let out=false;
+  for(let n=0;n<200000;n++){
+    R.push([t,x,y,vx,vy]); const r=Math.hypot(x,y); if(x*vx+y*vy>0)out=true; if(out&&r>r0)break;
+    const dt=0.003*r/Math.hypot(vx,vy), a1=acc(x,y);
+    const x2=x+vx*dt/2,y2=y+vy*dt/2,vx2=vx+a1[0]*dt/2,vy2=vy+a1[1]*dt/2,a2=acc(x2,y2);
+    const x3=x+vx2*dt/2,y3=y+vy2*dt/2,vx3=vx+a2[0]*dt/2,vy3=vy+a2[1]*dt/2,a3=acc(x3,y3);
+    const x4=x+vx3*dt,y4=y+vy3*dt,vx4=vx+a3[0]*dt,vy4=vy+a3[1]*dt,a4=acc(x4,y4);
+    x+=dt/6*(vx+2*vx2+2*vx3+vx4); y+=dt/6*(vy+2*vy2+2*vy3+vy4);
+    vx+=dt/6*(a1[0]+2*a2[0]+2*a3[0]+a4[0]); vy+=dt/6*(a1[1]+2*a2[1]+2*a3[1]+a4[1]); t+=dt;
+  }
+  let ip=0,m=Infinity; R.forEach((q,i)=>{const r=Math.hypot(q[1],q[2]);if(r<m){m=r;ip=i}});
+  const tp=R[ip][0], P=R.filter(q=>Math.abs(q[0]-tp)<=WIN).map(q=>({t:q[0]-tp,x:q[1],y:q[2],vx:q[3],vy:q[4]}));
+  const D=[]; for(let i=0;i<P.length-1;i++){const a=P[i],c=P[i+1],k=Math.max(1,Math.ceil((c.t-a.t)/(0.01*DAY)));
+    for(let j=0;j<k;j++){const f=j/k;D.push({t:a.t+(c.t-a.t)*f,x:a.x+(c.x-a.x)*f,y:a.y+(c.y-a.y)*f,vx:a.vx+(c.vx-a.vx)*f,vy:a.vy+(c.vy-a.vy)*f})}}
+  D.push(P[P.length-1]);
+  let s2=0; D.forEach((p,i)=>{p.r=Math.hypot(p.x,p.y)/RJ;p.u=Math.hypot(p.vx,p.vy);p.v=Math.hypot(p.vx+V,p.vy);
+    if(i){s2+=(p.t-D[i-1].t)/Math.pow(p.r,1.3)}p.k=s2});
+  D.forEach(p=>p.k/=s2);
+  const v1=R[R.length-1].slice(3);
+  return {D, vin:Math.hypot(v0[0]+V,v0[1]), vout:Math.hypot(v1[0]+V,v1[1]), uin:Math.hypot(...v0), uout:Math.hypot(...v1)};
+}
+
+/* ---------- 3D scene ---------- */
+const canvas=$("gl"); let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});}catch(e){$("stage").insertAdjacentHTML("beforeend",'<div class="err">This 3D view needs WebGL, which your browser has turned off.</div>');return}
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x02040a);
+const camera=new THREE.PerspectiveCamera(45,1,0.1,5000);
+const controls=new THREE.OrbitControls(camera,canvas); controls.enableDamping=true; controls.enablePan=false; controls.minDistance=15; controls.maxDistance=600;
+scene.add(new THREE.AmbientLight(0x6a7090,0.55));
+const sunLight=new THREE.DirectionalLight(0xfff1dd,1.25); sunLight.position.set(-120,60,40); scene.add(sunLight);
+
+// far stars (never move — they are "infinitely" far)
+{const g=new THREE.BufferGeometry(),n=2500,a=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const u=Math.random()*2-1,ph=Math.random()*6.283,R=1500;a[i*3]=R*Math.sqrt(1-u*u)*Math.cos(ph);a[i*3+1]=R*u;a[i*3+2]=R*Math.sqrt(1-u*u)*Math.sin(ph)}
+ g.setAttribute("position",new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xaab4d8,size:1.6,sizeAttenuation:false})))}
+
+// things fixed relative to the Sun: dust markers + Jupiter's orbit line + Sun-frame trail
+const sunGroup=new THREE.Group(); scene.add(sunGroup);
+{const g=new THREE.BufferGeometry(),pts=[];for(let x=-180;x<=180;x+=10)for(let z=-100;z<=100;z+=10)pts.push(x,-6,z);
+ g.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));
+ sunGroup.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x3a4a78,size:2.2,sizeAttenuation:false})));}
+{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-400,0,0),new THREE.Vector3(400,0,0)]);
+ const l=new THREE.Line(g,new THREE.LineDashedMaterial({color:0x8fa2ff,dashSize:3,gapSize:3,transparent:true,opacity:0.45}));l.computeLineDistances();sunGroup.add(l);}
+
+// Jupiter
+function jupiterTexture(){const c=document.createElement("canvas");c.width=512;c.height=256;const g=c.getContext("2d");
+  const bands=["#e9d6b8","#c99b6d","#f1e2c8","#b47c52","#e8cfa8","#a86f4a","#efdcc0","#c08b60","#e6d2b2","#b98458","#f0e0c4"];
+  let y=0;bands.forEach((col,i)=>{const h=256/bands.length*(0.7+((i*37)%10)/16);g.fillStyle=col;g.fillRect(0,y,512,h+2);y+=h});
+  g.fillStyle="#c0603a";g.beginPath();g.ellipse(340,165,34,16,0,0,7);g.fill();
+  const t=new THREE.CanvasTexture(c);return t}
+const jup=new THREE.Mesh(new THREE.SphereGeometry(3,64,48),new THREE.MeshStandardMaterial({map:jupiterTexture(),roughness:0.9}));
+jup.rotation.z=0.05; scene.add(jup);
+
+// spacecraft
+const craft=new THREE.Group();
+{const body=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.2,16),new THREE.MeshStandardMaterial({color:0xd8dde8,metalness:0.6,roughness:0.35}));body.rotation.x=Math.PI/2;craft.add(body);
+ const dish=new THREE.Mesh(new THREE.ConeGeometry(0.9,0.5,24,1,true),new THREE.MeshStandardMaterial({color:0xf2f4f8,side:THREE.DoubleSide}));dish.rotation.x=-Math.PI/2;dish.position.z=0.8;craft.add(dish);
+ const boom=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.06,0.06),new THREE.MeshStandardMaterial({color:0x99a3b8}));craft.add(boom);
+ const glow=new THREE.Points(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]),new THREE.PointsMaterial({color:0xffffff,size:7,sizeAttenuation:false}));craft.add(glow);}
+scene.add(craft);
+
+// trails
+function makeTrail(color){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(30000*3),3));g.setDrawRange(0,0);
+  return new THREE.Line(g,new THREE.LineBasicMaterial({color}))}
+const trailS=makeTrail(0xff8a4c); sunGroup.add(trailS);
+const jupGroup=new THREE.Group(); scene.add(jupGroup);
+const trailJ=makeTrail(0x3fd2c0); jupGroup.add(trailJ);
+const ghostJ=makeTrail(0x2a4a5a), ghostS=makeTrail(0x5a3a2a); jupGroup.add(ghostJ); sunGroup.add(ghostS);
+
+// arrows
+const mk=(c)=>{const a=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),1,c,1.6,1.0);[a.line,a.cone].forEach(o=>{o.material.depthTest=false;o.renderOrder=10});a.renderOrder=10;scene.add(a);return a};
+const aVel=mk(0xff8a4c), aPull=mk(0xffd84a), aJup=mk(0x8fa2ff);
+const SCALE=0.85; // scene units per km/s for velocity arrows
+
+// physics (x,y) → scene (X, Z): x right, y "into the screen"
+const P3=(x,y)=>new THREE.Vector3(x,0,-y);
+
+function fillTrails(){
+  const D=sim.D, aS=trailS.geometry.attributes.position.array, aJ=trailJ.geometry.attributes.position.array,
+        gS=ghostS.geometry.attributes.position.array, gJ=ghostJ.geometry.attributes.position.array;
+  D.forEach((p,i)=>{const xs=(p.x+V*p.t)/RJ, xj=p.x/RJ, y=p.y/RJ;
+    aS[i*3]=gS[i*3]=xs; aS[i*3+1]=gS[i*3+1]=0; aS[i*3+2]=gS[i*3+2]=-y;
+    aJ[i*3]=gJ[i*3]=xj; aJ[i*3+1]=gJ[i*3+1]=0; aJ[i*3+2]=gJ[i*3+2]=-y;});
+  [trailS,trailJ,ghostS,ghostJ].forEach(l=>l.geometry.attributes.position.needsUpdate=true);
+  ghostS.geometry.setDrawRange(0,D.length); ghostJ.geometry.setDrawRange(0,D.length);
+}
+
+function setView(v){view=v;$("vS").setAttribute("aria-pressed",v==="S");$("vJ").setAttribute("aria-pressed",v==="J");
+  if(v==="S"){camera.position.set(-4,36,50);controls.target.set(2,0,-4)}else{camera.position.set(-6,42,52);controls.target.set(0,0,0)}
+  $("hudL").textContent=v==="S"?"Speed seen from the Sun":"Speed seen from Jupiter";
+  $("lgV").textContent=v==="S"?"craft's velocity (seen from the Sun)":"craft's velocity (seen from Jupiter)";
+  $("lgV").style.setProperty("--c",v==="S"?"var(--sun)":"var(--jup)");
+  $("lgJ").style.display=v==="S"?"":"none";
+  aVel.setColor(new THREE.Color(v==="S"?0xff8a4c:0x3fd2c0));
+  trailS.visible=ghostS.visible=v==="S"; trailJ.visible=ghostJ.visible=v==="J"; aJup.visible=v==="S";
+  ticks(); controls.update();
+}
+function setSide(s){side=s;$("sB").setAttribute("aria-pressed",s>0);$("sF").setAttribute("aria-pressed",s<0);sim=simulate();fillTrails();ticks();tau=0;playing=true;$("play").textContent="Pause"}
+
+const MAXV=45;
+function ticks(){const a=view==="S"?sim.vin:sim.uin,b=view==="S"?sim.vout:sim.uout;
+  const ti=$("tIn"),to=$("tOut"); ti.style.left=(a/MAXV*100)+"%"; to.style.left=(b/MAXV*100)+"%";
+  const same=Math.abs(a-b)<0.3;
+  ti.firstChild.textContent=same?"in = out "+a.toFixed(1):"arrived "+a.toFixed(1);
+  to.firstChild.textContent=same?"":"leaves "+b.toFixed(1); to.style.display=same?"none":"";
+  to.style.background=b>a?"var(--jup)":"#ff6b6b";
+}
+
+function caption(p,i){
+  const D=sim.D, near=p.r<16, before=p.t<0, fast=side>0;
+  let n,h,t,step;
+  if(before&&!near){step=1;n="STEP 1 · PULLED IN";h="Jupiter's gravity pulls the craft in";t="The yellow arrow points at Jupiter. The craft is falling towards it, so it speeds up. The engine is off.";}
+  else if(near){step=2;n="STEP 2 · SWINGING AROUND";
+    h=fast?"Jupiter drags the craft forward":"Jupiter drags the craft backward";
+    t=view==="S"?(fast?"The craft is behind Jupiter, and Jupiter is moving right. So the pull points forward and drags the craft along with Jupiter.":"The craft is in front of Jupiter, so the pull points backwards, against the craft's motion. It gets braked.")
+                :"From Jupiter's point of view the craft simply swings round in a U-shaped curve. Switch to 'The Sun' to see the drag.";}
+  else{const far=p.r>34; step=far?4:3;
+    if(!far){n="STEP 3 · PULLED BACK A LITTLE";h="Jupiter still pulls, now backwards";t=view==="S"?(fast?"The craft slows down a bit as it climbs away, but it lost less speed than it gained coming in.":"Climbing away, the craft keeps losing speed."):"From Jupiter, it slows down by exactly as much as it sped up coming in.";}
+    else{n="STEP 4 · GONE";
+      if(view==="J"){h="Same speed as it came in";t=`Seen from Jupiter: arrived at ${sim.uin.toFixed(1)} km/s, leaves at ${sim.uout.toFixed(1)} km/s. Only the direction changed.`}
+      else{h=fast?"It leaves faster than it came":"It leaves much slower";t=`Far away: arrived at ${sim.vin.toFixed(1)} km/s, leaves at ${sim.vout.toFixed(1)} km/s. No fuel used. ${fast?"The extra speed came from Jupiter.":"This braking trick is how Parker Solar Probe uses Venus."}`}}
+  }
+  $("capN").textContent=n;$("capH").textContent=h;$("capP").textContent=t;
+  for(let k=1;k<=4;k++)$("st"+k).classList.toggle("on",k===step);
+}
+
+function frame(ts){
+  if(last!==null&&playing){tau+=Math.min(0.05,(ts-last)/1000)*rate/PLAY;if(tau>=1){tau=1;playing=false;$("play").textContent="Play"}}
+  last=ts;
+  const D=sim.D;let lo=0,hi=D.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(D[m].k<=tau)lo=m;else hi=m-1}
+  const p=D[lo], Jx=VS*p.t, shift=view==="S"?0:-Jx;
+  sunGroup.position.x=shift; jupGroup.position.x=Jx+shift;
+  jup.position.set(Jx+shift,0,0); jup.rotation.y+=0.004;
+  const cpos=P3(p.x/RJ+Jx+shift,p.y/RJ); craft.position.copy(cpos);
+  const vx=view==="S"?p.vx+V:p.vx, vy=p.vy, sp=Math.hypot(vx,vy);
+  const dir=P3(vx,vy).normalize(); craft.lookAt(cpos.clone().add(dir));
+  aVel.position.copy(cpos); aVel.setDirection(dir); aVel.setLength(sp*SCALE,1.6,1.0);
+  const toJ=jup.position.clone().sub(cpos); const pullLen=Math.min(13,3+200/(p.r*p.r));
+  aPull.position.copy(cpos); aPull.setDirection(toJ.normalize()); aPull.setLength(pullLen,1.4,0.9);
+  aJup.position.set(Jx+shift,4.2,0); aJup.setLength(V*SCALE,1.6,1.0);
+  trailS.geometry.setDrawRange(0,lo+1); trailJ.geometry.setDrawRange(0,lo+1);
+  const shown=view==="S"?p.v:p.u; $("hudS").textContent=shown.toFixed(1);
+  const f=$("fill"); f.style.width=Math.min(100,shown/MAXV*100)+"%"; f.style.background=view==="S"?"var(--sun)":"var(--jup)";
+  caption(p,lo);
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(frame);
+}
+
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.fov=w<600?62:45;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(canvas);
+
+$("play").onclick=()=>{if(tau>=1)tau=0;playing=!playing;$("play").textContent=playing?"Pause":"Play"};
+$("replay").onclick=()=>{tau=0;playing=true;$("play").textContent="Pause"};
+$("sB").onclick=()=>setSide(1); $("sF").onclick=()=>setSide(-1);
+$("vS").onclick=()=>setView("S"); $("vJ").onclick=()=>setView("J");
+$("rate").oninput=e=>rate=+e.target.value;
+
+sim=simulate(); fillTrails(); resize(); setView("S"); requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>

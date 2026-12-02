@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jupiter Flyby Frames</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: lab-notebook grid — two "cameras" on top, vector diagram + speed chart below, reasoning and results underneath.
+   Colour code: teal = measured from Jupiter, orange = measured from the Sun, navy = Jupiter's own velocity V. */
+:root{
+  --bg:#f3f5fa; --panel:#ffffff; --ink:#1a2140; --muted:#5c6684; --line:#d9deeb; --grid:#e8ebf3;
+  --planetv:#253273; --sun:#e4612b; --jup:#0f8a7e; --planet:#c08a52; --hl:#fff3ea;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1322; --panel:#161d32; --ink:#e6e9f5; --muted:#9aa3c2; --line:#2a3352; --grid:#1f2740;
+  --planetv:#8b9bf0; --sun:#ff7d47; --jup:#3cc9b8; --planet:#d9a670; --hl:#2a2020; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1322; --panel:#161d32; --ink:#e6e9f5; --muted:#9aa3c2; --line:#2a3352; --grid:#1f2740;
+  --planetv:#8b9bf0; --sun:#ff7d47; --jup:#3cc9b8; --planet:#d9a670; --hl:#2a2020; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--muted);margin:6px 0 0;max-width:72ch}
+.lede b{color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin-top:10px}
+.key span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.view{padding:12px 14px 10px;display:flex;flex-direction:column;gap:4px}
+.vhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline}
+.vhead h2{font-family:var(--display);font-size:16px;margin:0}
+.sub{font-size:13px;color:var(--muted);margin:0}
+.read{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:280px;display:block}
+.controls{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 24px;align-items:end}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:4px}
+.ctl label output{font-family:var(--mono);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--sun)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px var(--body);padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--sun);border-color:var(--sun);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--jup);outline-offset:2px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.step{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);min-width:0}
+.step .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.step h3{font-family:var(--display);font-size:16px;margin:2px 0 6px;text-wrap:balance}
+.step p{margin:0 0 8px}
+.eq{font-family:var(--mono);font-size:13.5px;background:var(--bg);border-radius:6px;padding:6px 10px;display:inline-block;font-variant-numeric:tabular-nums}
+.c-s{color:var(--sun);font-weight:600}.c-j{color:var(--jup);font-weight:600}.c-v{color:var(--planetv);font-weight:600}
+.results{padding:14px 16px;overflow-x:auto}
+.results h2{font-family:var(--display);font-size:17px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.m{font-family:var(--mono)}
+.foot{font-size:13px;color:var(--muted);max-width:80ch}
+</style>
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>One flyby, two cameras</h1>
+    <p class="lede">A spacecraft flies past Jupiter (Jupiter moves at <b>13.07 km/s</b> around the Sun; the craft approaches at <b>10 km/s</b> relative to Jupiter; closest pass <b>5 Jupiter radii</b>). The orbit is computed live with Newton's law of gravity, step by step. <b>Left camera</b> rides along with Jupiter. <b>Right camera</b> sits still next to the Sun. Same flyby, different speeds.</p>
+    <div class="key"><span style="--c:var(--jup)">measured from Jupiter (u)</span><span style="--c:var(--sun)">measured from the Sun (v)</span><span style="--c:var(--planetv)">Jupiter's velocity (V)</span></div>
+  </header>
+
+  <section class="grid">
+    <div class="card view">
+      <div class="vhead"><h2>Camera 1: riding with Jupiter</h2><span class="read c-j" id="rJ"></span></div>
+      <p class="sub">Jupiter stays still here. Like the train camera.</p>
+      <canvas id="cJ" aria-label="Flyby seen from Jupiter"></canvas>
+    </div>
+    <div class="card view">
+      <div class="vhead"><h2>Camera 2: standing next to the Sun</h2><span class="read c-s" id="rS"></span></div>
+      <p class="sub">Jupiter moves to the right. Like the ground camera.</p>
+      <canvas id="cS" aria-label="Flyby seen from the Sun"></canvas>
+    </div>
+    <div class="card view">
+      <div class="vhead"><h2>The arrows: v = V + u</h2><span class="read" id="rV"></span></div>
+      <p class="sub">Teal arrow u turns, but its far-away length stays 10. Orange arrow v changes length.</p>
+      <canvas id="cV" aria-label="Velocity addition diagram"></canvas>
+    </div>
+    <div class="card view">
+      <div class="vhead"><h2>Speed over time</h2><span class="read" id="rT"></span></div>
+      <p class="sub" id="cSub">Dashed: seen from Jupiter. Solid: seen from the Sun.</p>
+      <canvas id="cC" aria-label="Speed against time chart"></canvas>
+    </div>
+  </section>
+
+  <section class="card controls">
+    <div class="ctl"><label>Which side of Jupiter?</label>
+      <div class="seg" role="group" aria-label="Side of Jupiter">
+        <button id="behind" aria-pressed="true">Pass behind</button><button id="front" aria-pressed="false">Pass in front</button></div></div>
+    <div class="ctl"><label for="rpS">Closest approach <output id="rpO">5 R<sub>J</sub></output></label><input id="rpS" type="range" min="2" max="30" step="0.5" value="5"></div>
+    <div class="ctl"><label for="tS">Scrub through the flyby <output id="tO">−30 d</output></label><input id="tS" type="range" min="0" max="1000" step="1" value="0"></div>
+    <div class="btns"><button class="primary" id="play">Replay</button><button id="pause">Pause</button></div>
+  </section>
+
+  <section class="steps">
+    <div class="step"><div class="n">Step 1 · Camera 1</div><h3>From Jupiter, the craft only turns</h3>
+      <p>Jupiter isn't moving in this view, so its gravity is a plain conservative pull. The craft speeds up as it falls in and slows down by exactly the same amount as it climbs out. Far away, <span class="c-j">speed in = speed out</span>. Only the direction changes, by the turning angle δ.</p>
+      <span class="eq" id="e1"></span></div>
+    <div class="step"><div class="n">Step 2 · Camera 2</div><h3>Add Jupiter's velocity to every arrow</h3>
+      <p>The Sun sees the craft's velocity relative to Jupiter <span class="c-j">u</span> plus Jupiter's own velocity <span class="c-v">V</span>: <b>v = V + u</b>. The two <span class="c-j">u</span> arrows (before and after) have the same length but point in different directions. Adding the same <span class="c-v">V</span> to each gives <span class="c-s">v</span> arrows of different lengths.</p>
+      <span class="eq" id="e2"></span></div>
+    <div class="step"><div class="n">Why the side matters</div><h3>Behind speeds up, in front slows down</h3>
+      <p><b>Behind</b> Jupiter, gravity bends <span class="c-j">u</span> towards the way Jupiter is moving, so <span class="c-j">u</span> and <span class="c-v">V</span> line up and <span class="c-s">v</span> gets longer. <b>In front</b>, <span class="c-j">u</span> gets bent backwards and partly cancels <span class="c-v">V</span>. Press the two buttons above and compare the arrows.</p>
+      <span class="eq" id="e3"></span></div>
+  </section>
+
+  <section class="card results">
+    <h2>Simulation vs formula</h2>
+    <table>
+      <thead><tr><th></th><th>Simulation</th><th>Formula</th><th>What it shows</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </section>
+  <p class="foot">Simulation: Newton's law r̈ = −GM r / r³ in Jupiter's frame, integrated with a 4th-order Runge–Kutta method in your browser (GM<sub>Jupiter</sub> = 1.267×10⁸ km³/s², R<sub>J</sub> = 71 492 km). The craft starts very far away so the "far-away" speeds are true asymptotic values. The Sun's own pull is ignored during the few weeks of the flyby. The animation slows down near Jupiter so you can see the turn; the chart's time axis is real time.</p>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const GM=1.26687e8, RJ=71492, V=13.07, U=10, DAY=86400, WIN=30*DAY, PLAY=14;
+let side=1, rpRJ=5, sim=null, tau=0, playing=true, last=null;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const mono=()=>css("--mono").split(",")[0], body=()=>css("--body").split(",")[0];
+
+function simulate(){
+  const rp=rpRJ*RJ, b=rp*Math.sqrt(1+2*GM/(rp*U*U)), r0=1e5*RJ;
+  let x=-side*b, y=-Math.sqrt(r0*r0-b*b);
+  const Lz=-side*b*U, s=Math.sqrt(U*U+2*GM/r0), rh=[x/r0,y/r0], th=[-rh[1],rh[0]];
+  const vt=Lz/r0, vr=-Math.sqrt(s*s-vt*vt);
+  let vx=vr*rh[0]+vt*th[0], vy=vr*rh[1]+vt*th[1], t=0;
+  const v0=[vx,vy], T=[],X=[],Y=[],VX=[],VY=[];
+  const acc=(x,y)=>{const r=Math.hypot(x,y),k=-GM/(r*r*r);return [k*x,k*y]};
+  let out=false, n=0;
+  while(n<200000){
+    T.push(t);X.push(x);Y.push(y);VX.push(vx);VY.push(vy);
+    const r=Math.hypot(x,y); if(x*vx+y*vy>0)out=true; if(out&&r>r0)break;
+    const dt=0.003*r/Math.hypot(vx,vy);
+    const a1=acc(x,y);
+    const x2=x+vx*dt/2,y2=y+vy*dt/2,vx2=vx+a1[0]*dt/2,vy2=vy+a1[1]*dt/2,a2=acc(x2,y2);
+    const x3=x+vx2*dt/2,y3=y+vy2*dt/2,vx3=vx+a2[0]*dt/2,vy3=vy+a2[1]*dt/2,a3=acc(x3,y3);
+    const x4=x+vx3*dt,y4=y+vy3*dt,vx4=vx+a3[0]*dt,vy4=vy+a3[1]*dt,a4=acc(x4,y4);
+    x+=dt/6*(vx+2*vx2+2*vx3+vx4); y+=dt/6*(vy+2*vy2+2*vy3+vy4);
+    vx+=dt/6*(a1[0]+2*a2[0]+2*a3[0]+a4[0]); vy+=dt/6*(a1[1]+2*a2[1]+2*a3[1]+a4[1]);
+    t+=dt; n++;
+  }
+  let ip=0,rmin=Infinity; for(let i=0;i<T.length;i++){const r=Math.hypot(X[i],Y[i]);if(r<rmin){rmin=r;ip=i}}
+  const tp=T[ip];
+  // keep the ±30 day window for display
+  const P=[]; for(let i=0;i<T.length;i++){const tt=T[i]-tp; if(Math.abs(tt)<=WIN)P.push({t:tt,x:X[i],y:Y[i],vx:VX[i],vy:VY[i]})}
+  // densify so the animation is smooth (linear interp in time)
+  const D=[]; for(let i=0;i<P.length-1;i++){const a=P[i],c=P[i+1];const m=Math.max(1,Math.ceil((c.t-a.t)/(0.05*DAY)));
+    for(let j=0;j<m;j++){const f=j/m;D.push({t:a.t+(c.t-a.t)*f,x:a.x+(c.x-a.x)*f,y:a.y+(c.y-a.y)*f,vx:a.vx+(c.vx-a.vx)*f,vy:a.vy+(c.vy-a.vy)*f})}}
+  D.push(P[P.length-1]);
+  D.forEach(p=>{p.r=Math.hypot(p.x,p.y);p.u=Math.hypot(p.vx,p.vy);p.sx=p.x+V*p.t;p.sy=p.y;p.v=Math.hypot(p.vx+V,p.vy)});
+  // animation clock: slower close to Jupiter
+  let acc2=0; D[0].k=0; for(let i=1;i<D.length;i++){acc2+=(D[i].t-D[i-1].t)/Math.pow(D[i].r/RJ,1.4);D[i].k=acc2}
+  D.forEach(p=>p.k/=acc2);
+  const v1=[VX[VX.length-1],VY[VY.length-1]];
+  const dSim=Math.acos((v0[0]*v1[0]+v0[1]*v1[1])/(Math.hypot(...v0)*Math.hypot(...v1)));
+  const sh=1/(1+rp*U*U/GM), dF=2*Math.asin(sh);
+  const uoF=[side*U*Math.sin(dF),U*Math.cos(dF)];
+  return {D,b,rmin,dSim,dF,uin:Math.hypot(...v0),uout:Math.hypot(...v1),
+    vin:Math.hypot(v0[0]+V,v0[1]),vout:Math.hypot(v1[0]+V,v1[1]),vinF:Math.hypot(V,U),voutF:Math.hypot(V+uoF[0],uoF[1]),dvF:2*U*sh};
+}
+
+function size(c){const d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return [g,w,h]}
+function arrow(g,x1,y1,x2,y2,col,w=2.5,dash){
+  const L=Math.hypot(x2-x1,y2-y1); g.strokeStyle=col;g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);
+  g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([]);
+  if(L<4)return; const ux=(x2-x1)/L,uy=(y2-y1)/L,hl=Math.min(10,L*0.4);
+  g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-ux*hl-uy*hl*0.5,y2-uy*hl+ux*hl*0.5);g.lineTo(x2-ux*hl+uy*hl*0.5,y2-uy*hl-ux*hl*0.5);g.closePath();g.fill();
+}
+function label(g,s,x,y,col,align="left",font){g.fillStyle=col;g.font=font||("600 12px "+mono());g.textAlign=align;g.fillText(s,x,y)}
+function idx(){const D=sim.D;let lo=0,hi=D.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(D[m].k<=tau)lo=m;else hi=m-1}return lo}
+
+function drawJ(i){
+  const [g,w,h]=size($("cJ")); const D=sim.D,p=D[i];
+  const L=Math.max(30,sim.b/RJ*2.4), sc=Math.min(w,h)/(2*L), cx=w/2, cy=h/2;
+  const X=x=>cx+x/RJ*sc, Y=y=>cy-y/RJ*sc;
+  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
+  g.strokeStyle=css("--line");g.lineWidth=1.5;g.setLineDash([4,5]);g.beginPath();D.forEach((q,j)=>j?g.lineTo(X(q.x),Y(q.y)):g.moveTo(X(q.x),Y(q.y)));g.stroke();g.setLineDash([]);
+  g.strokeStyle=css("--jup");g.lineWidth=2.5;g.beginPath();for(let j=0;j<=i;j++){const q=D[j];j?g.lineTo(X(q.x),Y(q.y)):g.moveTo(X(q.x),Y(q.y))}g.stroke();
+  g.fillStyle=css("--planet");g.beginPath();g.arc(cx,cy,Math.max(sc,7),0,7);g.fill();
+  label(g,"Jupiter (still)",cx+Math.max(sc,7)+6,cy+4,css("--muted"),"left","12px "+body());
+  const k=2.6; arrow(g,X(p.x),Y(p.y),X(p.x)+p.vx*k,Y(p.y)-p.vy*k,css("--jup"));
+  g.fillStyle=css("--ink");g.beginPath();g.arc(X(p.x),Y(p.y),4.5,0,7);g.fill();
+  label(g,"u = "+p.u.toFixed(1)+" km/s",X(p.x)+8,Y(p.y)+16,css("--jup"));
+  g.restore();
+  label(g,"±"+Math.round(L)+" Jupiter radii shown",8,h-8,css("--muted"),"left","11px "+body());
+  $("rJ").textContent="speed "+p.u.toFixed(1)+" km/s";
+}
+
+function drawS(i){
+  const [g,w,h]=size($("cS")); const D=sim.D,p=D[i];
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  D.forEach(q=>{x0=Math.min(x0,q.sx,V*q.t);x1=Math.max(x1,q.sx,V*q.t);y0=Math.min(y0,q.sy,0);y1=Math.max(y1,q.sy,0)});
+  const pad=24, sc=Math.min((w-2*pad)/(x1-x0),(h-2*pad)/(y1-y0));
+  const ox=(w-(x1-x0)*sc)/2, oy=(h-(y1-y0)*sc)/2;
+  const X=x=>ox+(x-x0)*sc, Y=y=>h-oy-(y-y0)*sc;
+  g.strokeStyle=css("--planetv");g.globalAlpha=0.45;g.lineWidth=1.5;g.setLineDash([6,6]);g.beginPath();g.moveTo(X(V*D[0].t),Y(0));g.lineTo(X(V*D[D.length-1].t),Y(0));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  g.strokeStyle=css("--line");g.lineWidth=1.5;g.setLineDash([4,5]);g.beginPath();D.forEach((q,j)=>j?g.lineTo(X(q.sx),Y(q.sy)):g.moveTo(X(q.sx),Y(q.sy)));g.stroke();g.setLineDash([]);
+  g.strokeStyle=css("--sun");g.lineWidth=2.5;g.beginPath();for(let j=0;j<=i;j++){const q=D[j];j?g.lineTo(X(q.sx),Y(q.sy)):g.moveTo(X(q.sx),Y(q.sy))}g.stroke();
+  const jx=X(V*p.t),jy=Y(0);
+  g.fillStyle=css("--planet");g.beginPath();g.arc(jx,jy,6,0,7);g.fill();
+  arrow(g,jx,jy+14,jx+V*2.4,jy+14,css("--planetv"),2);
+  label(g,"Jupiter → 13.1",jx,jy+30,css("--planetv"),"left","600 11px "+mono());
+  const vx=p.vx+V,vy=p.vy,k=2.4; arrow(g,X(p.sx),Y(p.sy),X(p.sx)+vx*k,Y(p.sy)-vy*k,css("--sun"));
+  g.fillStyle=css("--ink");g.beginPath();g.arc(X(p.sx),Y(p.sy),4.5,0,7);g.fill();
+  label(g,"v = "+p.v.toFixed(1)+" km/s",X(p.sx)+10,Y(p.sy)-10,css("--sun"));
+  label(g,"Sun's frame · whole ±30-day path",8,h-8,css("--muted"),"left","11px "+body());
+  $("rS").textContent="speed "+p.v.toFixed(1)+" km/s";
+}
+
+function drawV(i){
+  const [g,w,h]=size($("cV")); const D=sim.D,p=D[i], d0=D[0];
+  let um=0; D.forEach(q=>um=Math.max(um,q.u)); um=Math.min(um,32);
+  const xa=Math.min(-2,V-um), xb=V+um+2, ya=-um-2, yb=um+2;
+  const sc=Math.min((w-30)/(xb-xa),(h-30)/(yb-ya)), ox=(w-(xb-xa)*sc)/2, oy=(h-(yb-ya)*sc)/2;
+  const X=x=>ox+(x-xa)*sc, Y=y=>h-oy-(y-ya)*sc;
+  // circle of all possible far-away u (length 10)
+  g.strokeStyle=css("--jup");g.globalAlpha=0.5;g.setLineDash([4,5]);g.lineWidth=1.5;g.beginPath();g.arc(X(V),Y(0),U*sc,0,7);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  label(g,"far-away u always ends on this circle (length 10)",X(V),Y(0)+U*sc+14,css("--jup"),"center","11px "+body());
+  // ghost of incoming v
+  arrow(g,X(0),Y(0),X(V+d0.vx),Y(d0.vy),css("--sun"),1.5,[5,5]);
+  label(g,"v at start "+d0.v.toFixed(1),X((V+d0.vx)/2)-8,Y(d0.vy/2),css("--muted"),"right","600 11px "+mono());
+  arrow(g,X(0),Y(0),X(V),Y(0),css("--planetv"),3);
+  label(g,"V = 13.1",X(V/2),Y(0)+16,css("--planetv"),"center");
+  arrow(g,X(V),Y(0),X(V+p.vx),Y(p.vy),css("--jup"),3);
+  arrow(g,X(0),Y(0),X(V+p.vx),Y(p.vy),css("--sun"),3);
+  label(g,"v = "+p.v.toFixed(1),X(V+p.vx)+8,Y(p.vy)+(p.vy>0?-6:14),css("--sun"));
+  label(g,"u = "+p.u.toFixed(1),X(V+p.vx/2)+6,Y(p.vy/2)+4,css("--jup"));
+  g.fillStyle=css("--ink");g.beginPath();g.arc(X(0),Y(0),3,0,7);g.fill();label(g,"O",X(0)-6,Y(0)+4,css("--muted"),"right");
+  $("rV").innerHTML=`<span class="c-s">|v| ${p.v.toFixed(1)}</span> = |<span class="c-v">V</span> + <span class="c-j">u</span>|`;
+}
+
+function drawC(i){
+  const [g,w,h]=size($("cC")); const D=sim.D,p=D[i];
+  let ym=0; D.forEach(q=>ym=Math.max(ym,q.u,q.v)); ym=Math.ceil((ym+2)/10)*10;
+  const l=40,r=60,t=12,b=30, X=s=>l+(s/DAY+30)/60*(w-l-r), Y=v=>h-b-v/ym*(h-t-b);
+  g.font="11px "+mono();g.fillStyle=css("--muted");g.strokeStyle=css("--grid");g.lineWidth=1;
+  for(let v=0;v<=ym;v+=10){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-r,Y(v));g.stroke();g.textAlign="right";g.fillText(v,l-6,Y(v)+4)}
+  for(let d=-30;d<=30;d+=10){g.textAlign="center";g.fillText(d,X(d*DAY),h-b+16)}
+  g.textAlign="center";g.fillText("days from closest approach",l+(w-l-r)/2,h-2);
+  g.save();g.translate(11,t+(h-t-b)/2);g.rotate(-Math.PI/2);g.fillText("km/s",0,0);g.restore();
+  const line=(key,col,dash,upto)=>{g.strokeStyle=col;g.lineWidth=2.2;g.setLineDash(dash);g.beginPath();for(let j=0;j<=upto;j++){const q=D[j];j?g.lineTo(X(q.t),Y(q[key])):g.moveTo(X(q.t),Y(q[key]))}g.stroke();g.setLineDash([])};
+  g.globalAlpha=0.18;line("u",css("--jup"),[5,4],D.length-1);line("v",css("--sun"),[],D.length-1);g.globalAlpha=1;
+  line("u",css("--jup"),[5,4],i);line("v",css("--sun"),[],i);
+  [["u","--jup"],["v","--sun"]].forEach(([k,c])=>{g.fillStyle=css(c);g.beginPath();g.arc(X(p.t),Y(p[k]),4,0,7);g.fill()});
+  const e=D[D.length-1];
+  label(g,e.v.toFixed(1),w-r+6,Y(e.v)+4,css("--sun"),"left","600 11px "+mono());
+  label(g,e.u.toFixed(1),w-r+6,Y(e.u)+4,css("--jup"),"left","600 11px "+mono());
+  $("rT").textContent=(p.t/DAY>=0?"+":"−")+Math.abs(p.t/DAY).toFixed(1)+" days";
+}
+
+function texts(){
+  const s=sim, deg=r=>(r*180/Math.PI).toFixed(1)+"°", f=x=>x.toFixed(2);
+  $("e1").textContent=`u in ${f(s.uin)} km/s → u out ${f(s.uout)} km/s · turned ${deg(s.dSim)}`;
+  $("e2").textContent=`|v| in ${f(s.vin)} → |v| out ${f(s.vout)} km/s`;
+  const dv=s.vout-s.vin;
+  $("e3").textContent=(side>0?"Behind: ":"In front: ")+(dv>=0?"+":"−")+Math.abs(dv).toFixed(2)+" km/s";
+  $("cSub").textContent=`Dashed: seen from Jupiter. Solid: seen from the Sun. At ±30 days Jupiter still pulls a little; very far away they settle at ${f(s.uout)} and ${f(s.vout)} km/s.`;
+  const pc=(a,b)=>Math.abs(a-b)/b*100;
+  $("tb").innerHTML=[
+    ["Speed from Jupiter, far before → far after",`${f(s.uin)} → ${f(s.uout)} km/s`,"10 → 10 km/s","Camera 1: same speed in and out"],
+    ["Turning angle δ",deg(s.dSim),deg(s.dF),"sin(δ/2) = 1 / (1 + r<sub>p</sub>u²/GM)"],
+    ["Change of the u arrow |Δu|",f(2*s.uin*Math.sin(s.dSim/2))+" km/s",f(s.dvF)+" km/s","|Δv| = 2u sin(δ/2)"],
+    ["Speed from the Sun, before",f(s.vin)+" km/s",f(s.vinF)+" km/s","|V + u<sub>in</sub>|"],
+    ["Speed from the Sun, after",f(s.vout)+" km/s",f(s.voutF)+" km/s",`Camera 2: ${s.vout>s.vin?"faster":"slower"} (differs by ${pc(s.vout,s.voutF).toFixed(2)}%)`],
+  ].map(r=>`<tr><td>${r[0]}</td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+}
+
+function render(){const i=idx();drawJ(i);drawS(i);drawV(i);drawC(i);
+  $("tS").value=Math.round(tau*1000);const d=sim.D[i].t/DAY;$("tO").textContent=(d>=0?"+":"−")+Math.abs(d).toFixed(1)+" d"}
+function loop(ts){
+  if(last!==null&&playing){tau+=Math.min(0.05,(ts-last)/1000)/PLAY;if(tau>=1){tau=1;playing=false;$("pause").textContent="Pause"}}
+  last=ts;render();requestAnimationFrame(loop);
+}
+function rebuild(){sim=simulate();texts();tau=0;playing=true;$("pause").textContent="Pause"}
+function setSide(s){side=s;$("behind").setAttribute("aria-pressed",s>0);$("front").setAttribute("aria-pressed",s<0);rebuild()}
+$("behind").onclick=()=>setSide(1);$("front").onclick=()=>setSide(-1);
+$("rpS").addEventListener("input",e=>{rpRJ=+e.target.value;$("rpO").innerHTML=rpRJ+" R<sub>J</sub>";rebuild()});
+$("tS").addEventListener("input",e=>{tau=+e.target.value/1000;playing=false;$("pause").textContent="Resume"});
+$("play").onclick=()=>{tau=0;playing=true;$("pause").textContent="Pause"};
+$("pause").onclick=()=>{if(tau>=1){tau=0;playing=true}else playing=!playing;$("pause").textContent=playing?"Pause":"Resume"};
+rebuild();requestAnimationFrame(loop);
+})();
+</script>
+
+</body>
+</html>

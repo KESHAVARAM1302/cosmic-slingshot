@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ball and Train Bounce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one column lab notebook — two synced views stacked, controls beside, step-by-step reasoning below */
+:root{
+  --bg:#f3f5fa; --panel:#ffffff; --ink:#1a2140; --muted:#5c6684; --line:#d9deeb;
+  --train:#253273; --ball:#e4612b; --frame:#0f8a7e; --track:#9aa3bd; --hl:#fff3ea;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1322; --panel:#161d32; --ink:#e6e9f5; --muted:#9aa3c2; --line:#2a3352;
+  --train:#8b9bf0; --ball:#ff7d47; --frame:#3cc9b8; --track:#4a5578; --hl:#2a2020; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1322; --panel:#161d32; --ink:#e6e9f5; --muted:#9aa3c2; --line:#2a3352;
+  --train:#8b9bf0; --ball:#ff7d47; --frame:#3cc9b8; --track:#4a5578; --hl:#2a2020; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--muted);margin:6px 0 0;max-width:65ch}
+.lede b{color:var(--ink)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.views{display:flex;flex-direction:column}
+.view{padding:14px 16px 10px;display:flex;flex-direction:column;gap:6px}
+.view+.view{border-top:1px solid var(--line)}
+.vhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
+.vhead h2{font-family:var(--display);font-size:17px;margin:0}
+.tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.read{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.read .b{color:var(--ball)} .read .t{color:var(--train)}
+canvas{width:100%;height:150px;display:block}
+.controls{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px;align-items:end}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:4px}
+.ctl label output{font-family:var(--mono);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ball)}
+#uS{accent-color:var(--train)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px var(--body);padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ball);border-color:var(--ball);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--frame);outline-offset:2px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.step{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);transition:background .25s,border-color .25s}
+.step.on{background:var(--hl);border-color:var(--ball)}
+.step .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.step h3{font-family:var(--display);font-size:16px;margin:2px 0 6px}
+.step p{margin:0 0 6px}
+.eq{font-family:var(--mono);font-size:14px;background:var(--bg);border-radius:6px;padding:6px 10px;display:inline-block;font-variant-numeric:tabular-nums}
+.big{padding:18px 20px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
+.big .eq{font-size:18px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.notes .card{padding:14px 16px}
+.notes h3{font-family:var(--display);font-size:16px;margin:0 0 6px}
+.notes p{margin:0 0 6px;max-width:65ch}
+.c-b{color:var(--ball);font-weight:600}.c-t{color:var(--train);font-weight:600}.c-f{color:var(--frame);font-weight:600}
+</style>
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>The ball and the train</h1>
+    <p class="lede">The same bounce, filmed by two cameras at the same time. <b>Top:</b> a camera standing on the ground. <b>Bottom:</b> a camera riding on the train. Watch how the ball's speed looks different to each one. The dots behind the ball are dropped every 0.25 s, so <b>wider spacing means faster</b>.</p>
+  </header>
+
+  <section class="card views">
+    <div class="view">
+      <div class="vhead"><h2>Camera 1: standing on the ground</h2><span class="read" id="rG"></span></div>
+      <canvas id="cG" aria-label="Ground view animation"></canvas>
+    </div>
+    <div class="view">
+      <div class="vhead"><h2>Camera 2: riding on the train</h2><span class="read" id="rT"></span></div>
+      <canvas id="cT" aria-label="Train view animation"></canvas>
+    </div>
+  </section>
+
+  <section class="card controls">
+    <div class="ctl"><label for="vS">Ball thrown at <output id="vO">20 m/s</output></label><input id="vS" type="range" min="5" max="40" step="1" value="20"></div>
+    <div class="ctl"><label for="uS">Train coming at <output id="uO">30 m/s</output></label><input id="uS" type="range" min="0" max="40" step="1" value="30"></div>
+    <div class="ctl"><label for="rS">Playback speed <output id="rO">0.5×</output></label><input id="rS" type="range" min="0.1" max="1" step="0.05" value="0.5"></div>
+    <div class="btns"><button class="primary" id="play">Replay</button><button id="pause">Pause</button></div>
+  </section>
+
+  <section class="steps">
+    <div class="step" id="s1"><div class="n">Before the bounce</div><h3>Seen from the train, the ball is fast</h3>
+      <p>On the ground the ball moves at <span class="c-b" data-k="v"></span> and the train at <span class="c-t" data-k="u"></span>, towards each other. If you sit on the train, both speeds add up.</p>
+      <span class="eq" data-k="e1"></span></div>
+    <div class="step" id="s2"><div class="n">The bounce</div><h3>A perfect bounce keeps the speed</h3>
+      <p>Seen from the train, the wall is not moving. An elastic bounce off a still wall sends the ball back with the same speed, only reversed.</p>
+      <span class="eq" data-k="e2"></span></div>
+    <div class="step" id="s3"><div class="n">After the bounce</div><h3>Back on the ground, add the train again</h3>
+      <p>The ball flies away from the train at <span data-k="rel"></span>, and the train itself is moving the same way at <span class="c-t" data-k="u"></span>. The ground camera sees both together.</p>
+      <span class="eq" data-k="e3"></span></div>
+  </section>
+
+  <section class="card big">
+    <span class="eq" data-k="final"></span>
+    <span style="color:var(--muted);max-width:52ch">The ball gains <b>twice the train's speed</b>: once on the way in (it "sees" the train coming) and once on the way out (the train pushes it along). Try setting the train to 0 m/s: both cameras then agree and the ball comes back at its own speed.</span>
+  </section>
+
+  <section class="notes">
+    <div class="card"><h3>Where did the extra speed come from?</h3>
+      <p>From the train. The ball pushed on it during the bounce, so the train slowed down a tiny bit. A train weighs thousands of times more than a ball, so you would never notice.</p></div>
+    <div class="card"><h3>From train to planet</h3>
+      <p>Replace the train with <b>Jupiter</b>, moving at 13 km/s around the Sun, and the ball with a spacecraft. Gravity does the bouncing, so the craft swings around the planet instead of hitting it. Seen from Jupiter, its speed in equals its speed out. Seen from the Sun, it leaves faster. That is a gravity assist.</p></div>
+  </section>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const X0=10, XF=150, TL=46, XMIN=-6, XMAX=168, TRAIL=0.25;
+let v=20,u=30,rate=0.5,t=0,playing=true,last=null;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const tc=()=>(XF-X0)/(v+u), xc=()=>X0+v*tc(), tEnd=()=>tc()+(xc()-XMIN+2)/(v+2*u);
+const ballG=s=>s<tc()?X0+v*s:xc()-(v+2*u)*(s-tc());
+const trainG=s=>XF-u*s;
+const fmt=x=>Math.round(x)+" m/s";
+
+function size(c){const d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);return [g,w,h]}
+
+function arrow(g,x,y,len,col,label){
+  g.strokeStyle=col;g.fillStyle=col;g.lineWidth=2.5;
+  if(Math.abs(len)>2){g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y);g.stroke();
+    const d=Math.sign(len);g.beginPath();g.moveTo(x+len+d*7,y);g.lineTo(x+len,y-5);g.lineTo(x+len,y+5);g.closePath();g.fill();}
+  g.font="600 12px "+css("--mono").split(",")[0];g.textAlign="center";g.fillText(label,x+len/2,y-9);
+}
+
+function draw(c,frame){
+  const [g,w,h]=size(c);
+  const C={ink:css("--ink"),muted:css("--muted"),train:css("--train"),ball:css("--ball"),track:css("--track"),panel:css("--panel"),frame:css("--frame")};
+  const sx=x=>(x-XMIN)/(XMAX-XMIN)*w, k=w/(XMAX-XMIN);
+  const shift=frame==="T"?u*t:0;           // train frame: add U·t so the train stands still
+  const groundY=h-26;
+  g.clearRect(0,0,w,h);
+  // rail + sleepers (sleepers belong to the ground, so they slide in the train view)
+  g.strokeStyle=C.track;g.lineWidth=2;g.beginPath();g.moveTo(0,groundY);g.lineTo(w,groundY);g.stroke();
+  g.lineWidth=3;
+  for(let s=-400;s<400;s+=8){const px=sx(s+shift);if(px<-5||px>w+5)continue;g.beginPath();g.moveTo(px,groundY+3);g.lineTo(px+4,groundY+9);g.stroke();}
+  // camera marker
+  g.fillStyle=C.muted;g.font="11px "+css("--body").split(",")[0];g.textAlign="left";
+  g.fillText(frame==="G"?"camera fixed to the ground":"camera fixed to the train  (ground slides past →)",6,14);
+  // train
+  const tf=trainG(t)+shift, tx=sx(tf), tw=TL*k, th=Math.min(46,h*0.32), ty=groundY-8-th;
+  g.fillStyle=C.train;g.beginPath();
+  g.roundRect? g.roundRect(tx,ty,tw,th,[10,4,4,10]) : g.rect(tx,ty,tw,th); g.fill();
+  g.fillStyle=C.panel;for(let i=0;i<4;i++){const wx=tx+tw*(0.14+i*0.2);if(wx>w)break;g.fillRect(wx,ty+th*0.2,tw*0.12,th*0.32)}
+  g.fillStyle=C.ink;[0.2,0.75].forEach(f=>{g.beginPath();g.arc(tx+tw*f,groundY-6,5,0,7);g.fill()});
+  const tvel=frame==="G"?-u:0;
+  arrow(g,Math.min(tx+tw*0.5,w-40),ty-14,tvel*k*0.9,C.train,frame==="G"?"train "+fmt(u)+" ←":"train 0 m/s (still)");
+  // trail
+  const by=groundY-16, r=7;
+  g.fillStyle=C.ball;
+  for(let s=0;s<=t+1e-9;s+=TRAIL){const px=sx(ballG(s)+(frame==="T"?u*s:0)); g.globalAlpha=0.28;g.beginPath();g.arc(px,by,3,0,7);g.fill();}
+  g.globalAlpha=1;
+  // ball
+  const bx=sx(ballG(t)+shift);
+  const after=t>=tc();
+  const bv=frame==="G"?(after?-(v+2*u):v):(after?-(v+u):v+u);
+  g.beginPath();g.arc(bx,by,r,0,7);g.fill();
+  const label=fmt(Math.abs(bv))+(bv>0?" →":" ←");
+  if(bx>-r&&bx<w+r){arrow(g,bx,by-26,bv*k*0.9,C.ball,"ball "+label)}
+  else{g.font="600 12px "+css("--mono").split(",")[0];g.textAlign="left";g.fillStyle=C.ball;g.fillText("◀ ball left the screen at "+label,8,by-26)}
+  return bv;
+}
+
+function readouts(){
+  const after=t>=tc();
+  const bg=after?(v+2*u):v, bt=v+u;
+  $("rG").innerHTML=`<span class="b">ball ${bg} m/s ${after?"←":"→"}</span> · <span class="t">train ${u} m/s ←</span>`;
+  $("rT").innerHTML=`<span class="b">ball ${bt} m/s ${after?"←":"→"}</span> · <span class="t">train 0 m/s</span>`;
+  const near=Math.abs(t-tc())<0.25;
+  $("s1").classList.toggle("on",!after&&!near);$("s2").classList.toggle("on",near);$("s3").classList.toggle("on",after&&!near);
+}
+
+function text(){
+  const set=(k,s)=>document.querySelectorAll(`[data-k="${k}"]`).forEach(e=>e.innerHTML=s);
+  set("v",v+" m/s →");set("u",u+" m/s ←");set("rel",(v+u)+" m/s");
+  set("e1",`ball seen from train = ${v} + ${u} = ${v+u} m/s`);
+  set("e2",`${v+u} m/s in &nbsp;→&nbsp; ${v+u} m/s out`);
+  set("e3",`ball seen from ground = ${v+u} + ${u} = ${v+2*u} m/s`);
+  set("final",`v<sub>out</sub> = v<sub>in</sub> + 2U = ${v} + 2×${u} = <b>${v+2*u} m/s</b>`);
+}
+
+function frameLoop(ts){
+  if(last!==null&&playing){t+=Math.min(0.05,(ts-last)/1000)*rate; if(t>=tEnd()){t=tEnd();playing=false}}
+  last=ts;
+  draw($("cG"),"G");draw($("cT"),"T");readouts();
+  requestAnimationFrame(frameLoop);
+}
+
+function restart(){t=0;playing=true;$("pause").textContent="Pause"}
+$("vS").addEventListener("input",e=>{v=+e.target.value;$("vO").textContent=v+" m/s";text();restart()});
+$("uS").addEventListener("input",e=>{u=+e.target.value;$("uO").textContent=u+" m/s";text();restart()});
+$("rS").addEventListener("input",e=>{rate=+e.target.value;$("rO").textContent=rate.toFixed(2).replace(/0$/,"")+"×"});
+$("play").addEventListener("click",restart);
+$("pause").addEventListener("click",()=>{if(t>=tEnd())return restart();playing=!playing;$("pause").textContent=playing?"Pause":"Resume"});
+text();requestAnimationFrame(frameLoop);
+})();
+</script>
+
+</body>
+</html>
